@@ -1,26 +1,125 @@
 local player = game:GetService("Players").LocalPlayer
 local char = player.Character or player.CharacterAdded:Wait()
+local UIS = game:GetService("UserInputService")
 
-print("--- АВТО-ФАРМ ЗАПУЩЕН ---")
+-- СОЗДАНИЕ GUI
+local ScreenGui = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local Title = Instance.new("TextLabel")
+local FarmBtn = Instance.new("TextButton")
+local GiverBtn = Instance.new("TextButton")
+local MobileToggle = Instance.new("TextButton")
 
-while task.wait(0.5) do -- Проверка каждые полсекунды, чтобы не лагало
-    -- Ищем ивент каждый раз (на случай, если ты перезаряжаешься или берешь другой АК)
-    local remote = char:FindFirstChild("InflictTarget", true) or player.Backpack:FindFirstChild("InflictTarget", true)
-    
-    if remote then
-        for _, obj in pairs(workspace:GetDescendants()) do
-            if obj:IsA("Humanoid") and obj.Parent ~= char and obj.Health > 0 then
-                -- Проверяем, что это не другой игрок (обычно у игроков есть PlayerGui)
-                if not obj.Parent:FindFirstChild("PlayerGui") then
-                    local root = obj.Parent:FindFirstChild("HumanoidRootPart") or obj.Parent:FindFirstChild("Head")
-                    if root then
-                        -- Лупим по 10 раз, чтобы наверняка
-                        for i = 1, 10 do
-                            remote:FireServer(obj, root, 100, Vector3.new(0,0,0), 0, 0)
+ScreenGui.Name = "AK47_Hub"
+ScreenGui.Parent = game:GetService("CoreGui") -- Чтобы не удалялось при смерти
+ScreenGui.ResetOnSpawn = false
+
+-- Главное окно
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+MainFrame.Position = UDim2.new(0.5, -100, 0.5, -75)
+MainFrame.Size = UDim2.new(0, 200, 0, 150)
+MainFrame.Active = true
+MainFrame.Draggable = true -- Можно двигать мышкой
+
+-- Заголовок
+Title.Parent = MainFrame
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.Text = "AK-47 HUB"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+
+-- Кнопка Фарма
+FarmBtn.Name = "FarmBtn"
+FarmBtn.Parent = MainFrame
+FarmBtn.Position = UDim2.new(0.1, 0, 0.3, 0)
+FarmBtn.Size = UDim2.new(0.8, 0, 0, 35)
+FarmBtn.Text = "Auto-Farm: OFF"
+FarmBtn.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+
+-- Кнопка Выдачи
+GiverBtn.Name = "GiverBtn"
+GiverBtn.Parent = MainFrame
+GiverBtn.Position = UDim2.new(0.1, 0, 0.65, 0)
+GiverBtn.Size = UDim2.new(0.8, 0, 0, 35)
+GiverBtn.Text = "Auto-Giver: OFF"
+GiverBtn.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+
+-- Кнопка для телефона (маленький значок сбоку)
+MobileToggle.Parent = ScreenGui
+MobileToggle.Size = UDim2.new(0, 50, 0, 50)
+MobileToggle.Position = UDim2.new(0, 10, 0.5, -25)
+MobileToggle.Text = "МЕНЮ"
+MobileToggle.Visible = UIS.TouchEnabled -- Видна только на телефонах
+
+-- ЛОГИКА ПЕРЕМЕННЫХ
+local farmActive = false
+local giverActive = false
+
+-- Функция авто-выдачи
+local function doGive()
+    local toolPart = workspace:FindFirstChild("AK-47 Giver") and workspace["AK-47 Giver"]:FindFirstChild("Giver") and workspace["AK-47 Giver"].Giver:FindFirstChild("Button")
+    if toolPart and giverActive then
+        firetouchinterest(player.Character.HumanoidRootPart, toolPart, 0)
+        task.wait(0.1)
+        firetouchinterest(player.Character.HumanoidRootPart, toolPart, 1)
+    end
+end
+
+-- ЦИКЛ ФАРМА
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if farmActive then
+            local currentTool = player.Character:FindFirstChild("AK-47") or player.Backpack:FindFirstChild("AK-47")
+            local remote = currentTool and currentTool:FindFirstChild("InflictTarget", true)
+            
+            if remote then
+                for _, obj in pairs(workspace:GetDescendants()) do
+                    if obj:IsA("Humanoid") and obj.Parent ~= player.Character and obj.Health > 0 then
+                        if not obj.Parent:FindFirstChild("PlayerGui") then
+                            local root = obj.Parent:FindFirstChild("HumanoidRootPart") or obj.Parent:FindFirstChild("Head")
+                            if root then
+                                for i = 1, 10 do remote:FireServer(obj, root, 100, Vector3.new(0,0,0), 0, 0) end
+                            end
                         end
                     end
                 end
             end
         end
     end
+end)
+
+-- ПЕРЕКЛЮЧАТЕЛИ
+FarmBtn.MouseButton1Click:Connect(function()
+    farmActive = not farmActive
+    FarmBtn.Text = farmActive and "Auto-Farm: ON" or "Auto-Farm: OFF"
+    FarmBtn.BackgroundColor3 = farmActive and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(150, 0, 0)
+end)
+
+GiverBtn.MouseButton1Click:Connect(function()
+    giverActive = not giverActive
+    GiverBtn.Text = giverActive and "Auto-Giver: ON" or "Auto-Giver: OFF"
+    GiverBtn.BackgroundColor3 = giverActive and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(150, 0, 0)
+    if giverActive then doGive() end
+end)
+
+-- Авто-выдача при респавне
+player.CharacterAdded:Connect(function()
+    task.wait(1.5)
+    if giverActive then doGive() end
+end)
+
+-- СКРЫТИЕ МЕНЮ
+local function toggleGui()
+    MainFrame.Visible = not MainFrame.Visible
 end
+
+UIS.InputBegan:Connect(function(input, gpe)
+    if not gpe and input.KeyCode == Enum.KeyCode.LeftControl then
+        toggleGui()
+    end
+end)
+
+MobileToggle.MouseButton1Click:Connect(toggleGui)
